@@ -159,7 +159,7 @@
   color: var(--success-color);
 }
 
-.btn {
+.auth-container .btn {
   padding: var(--spacing-4) var(--spacing-6);
   border: none;
   border-radius: var(--radius-lg);
@@ -177,12 +177,12 @@
   box-shadow: 0 6px 16px rgba(0, 49, 82, 0.20);
 }
 
-.btn:hover:not(:disabled) {
+.auth-container .btn:hover:not(:disabled) {
   background: var(--primary-dark);
   transform: translateY(-1px);
 }
 
-.btn:disabled {
+.auth-container .btn:disabled {
   opacity: 0.65;
   cursor: not-allowed;
   transform: none;

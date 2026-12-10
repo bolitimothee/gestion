@@ -1,13 +1,15 @@
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
 import { SidebarProvider } from './context/SidebarContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 import LoadingSpinner from './components/LoadingSpinner';
 import Toast from './components/Toast';
+import './styles/device-responsive.css';
+const Landing = lazy(() => import('./pages/Landing'));
+const RequestAccess = lazy(() => import('./pages/RequestAccess'));
 const Login = lazy(() => import('./pages/Login'));
-const Register = lazy(() => import('./pages/Register'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Stock = lazy(() => import('./pages/Stock'));
 const Sales = lazy(() => import('./pages/Sales'));
@@ -16,17 +18,12 @@ const Orders = lazy(() => import('./pages/Orders'));
 const Clients = lazy(() => import('./pages/Clients'));
 
 function AppContent() {
-  const { loading, isAuthReady } = useAuth();
-
-  // Afficher le spinner pendant le chargement initial de l'authentification
-  if (loading || !isAuthReady) {
-    return <LoadingSpinner />;
-  }
-
   return (
     <SidebarProvider>
       <Suspense fallback={<LoadingSpinner />}>
         <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/demande-acces" element={<RequestAccess />} />
           <Route path="/login" element={<Login />} />
           <Route
             path="/dashboard"
@@ -76,8 +73,7 @@ function AppContent() {
               </ProtectedRoute>
             }
           />
-          <Route path="/register" element={<Register />} />
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/register" element={<Navigate to="/demande-acces" replace />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </Suspense>
