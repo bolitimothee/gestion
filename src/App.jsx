@@ -1,5 +1,5 @@
-import React, { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { SidebarProvider } from './context/SidebarContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -18,6 +18,21 @@ const Orders = lazy(() => import('./pages/Orders'));
 const Clients = lazy(() => import('./pages/Clients'));
 
 function AppContent() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const isPublicPage = pathname === '/' || pathname === '/demande-acces' || pathname === '/login';
+    const root = document.documentElement;
+
+    root.classList.toggle('public-page-scroll', isPublicPage);
+    document.body.classList.toggle('public-page-scroll', isPublicPage);
+
+    return () => {
+      root.classList.remove('public-page-scroll');
+      document.body.classList.remove('public-page-scroll');
+    };
+  }, [pathname]);
+
   return (
     <SidebarProvider>
       <Suspense fallback={<LoadingSpinner />}>

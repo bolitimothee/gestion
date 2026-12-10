@@ -989,3 +989,19 @@ body {
     padding-right: max(var(--spacing-4), env(safe-area-inset-right));
   }
 }
+
+html.public-page-scroll {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+body.public-page-scroll {
+  position: static !important;
+  height: auto !important;
+  min-height: 100% !important;
+  overflow: visible !important;
+  overscroll-behavior: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
