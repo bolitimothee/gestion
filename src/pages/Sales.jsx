@@ -15,22 +15,8 @@ import { showToast } from '../utils/toastService';
 import NoteViewer from '../components/NoteViewer';
 import './Sales.css';
 
-export default function Sales() {
-  const { user, account } = useAuth();
-  const navigate = useNavigate();
-  const [sales, setSales] = useState([]);
-  const [filteredSales, setFilteredSales] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [clients, setClients] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [error, setError] = useState('');
-  const [noteToRead, setNoteToRead] = useState('');
-  const formRef = useRef(null);
-  const saleRequestRef = useRef(null);
-  const [deleteConfirm, setDeleteConfirm] = useState({ show: false, saleId: null, customerName: '' });
-  const [formData, setFormData] = useState({
+function createInitialSaleFormData() {
+  return {
     product_id: '',
     quantity: 1,
     unit_price: 0,
@@ -38,13 +24,38 @@ export default function Sales() {
     sale_date: new Date().toISOString().split('T')[0],
     sale_time: new Date().toTimeString().slice(0, 5),
     payment_method: 'cash',
-    paid_amount: 0,
+    paid_amount: '',
     notes: '',
-  });
+  };
+}
+
+export default function Sales() {
+  const { user, account } = useAuth();
+  const navigate = useNavigate();
+  const [sales, setSales] = useState([]);
+  const [filteredSales, setFilteredSales] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [customersLoadError, setCustomersLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [noteToRead, setNoteToRead] = useState('');
+  const formRef = useRef(null);
+  const saleRequestRef = useRef(null);
+  const [deleteConfirm, setDeleteConfirm] = useState({ show: false, saleId: null, customerName: '' });
+  const [formData, setFormData] = useState(createInitialSaleFormData);
+  const selectedProduct = products.find((product) => String(product.id) === String(formData.product_id));
+  const calculatedTotalAmount = selectedProduct
+    ? Number(selectedProduct.selling_price) * Number(formData.quantity || 0)
+    : 0;
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
+    setCustomersLoadError('');
 
     try {
       const [salesRes, productsRes, customersRes] = await Promise.allSettled([
@@ -67,14 +78,24 @@ export default function Sales() {
 
       if (productsResult?.data) {
         setProducts(productsResult.data);
-      } else if (productsResult?.error) {
-        logger.error('Erreur stockService.getProducts:', productsResult.error);
+      } else {
+        setProducts([]);
+        const productsError = productsResult?.error || (productsRes.status === 'rejected' ? productsRes.reason : null);
+        if (productsError) {
+          logger.error('Erreur stockService.getProducts:', productsError);
+          setError(productsError.message || 'Impossible de charger les produits en stock.');
+        }
       }
 
       if (customersResult?.data) {
         setClients(customersResult.data);
-      } else if (customersResult?.error) {
-        logger.warn('Erreur customerService.getCustomers:', customersResult.error);
+      } else {
+        setClients([]);
+        const customersError = customersResult?.error || (customersRes.status === 'rejected' ? customersRes.reason : null);
+        if (customersError) {
+          logger.warn('Erreur customerService.getCustomers:', customersError);
+          setCustomersLoadError('Impossible de charger les clients enregistrés ; les ventes à crédit sont temporairement indisponibles.');
+        }
       }
 
       if (!salesResult?.data && !productsResult?.data) {
@@ -180,6 +201,7 @@ export default function Sales() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (isSubmitting) return;
     setError('');
 
     if (!formData.product_id || formData.product_id === '') {
@@ -191,17 +213,15 @@ export default function Sales() {
       setError('Aucun produit disponible. Veuillez d\'abord ajouter des produits en stock.');
       return;
     }
-    if (!formData.customer_name.trim()) {
-      setError('Le nom du client est obligatoire');
-      return;
-    }
-    const selectedClient = clients.find((client) => client.name === formData.customer_name);
+    const customerName = (formData.customer_name || '').trim();
+    const selectedClient = clients.find((client) => client.name?.trim().toLowerCase() === customerName.toLowerCase());
     if (formData.payment_method === 'credit' && !selectedClient) {
       setError('Le crédit nécessite un client enregistré. Sélectionnez un client existant.');
       return;
     }
-    if (formData.quantity <= 0) {
-      setError('La quantité doit être supérieure à 0');
+    const quantity = Number(formData.quantity);
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+      setError('La quantité doit être un nombre entier supérieur à zéro.');
       return;
     }
 
@@ -214,25 +234,37 @@ export default function Sales() {
       }
 
       // Vérifier si le stock est suffisant
-      if (Number(formData.quantity) > product.quantity) {
+      if (!editingId && quantity > Number(product.quantity)) {
         setError(`Stock insuffisant! Seulement ${product.quantity} unités disponibles pour ce produit.`);
         return;
       }
 
-      const totalAmount = Number(formData.quantity) * Number(product.selling_price);
-      const paidAmount = formData.payment_method === 'credit' ? 0 : Number(formData.paid_amount || totalAmount);
+      const totalAmount = quantity * Number(product.selling_price);
+      if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+        setError('Le prix de vente du produit doit être supérieur à zéro.');
+        return;
+      }
+      const paidAmount = formData.payment_method === 'credit'
+        ? 0
+        : Number(formData.paid_amount === '' ? totalAmount : formData.paid_amount);
+      if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > totalAmount) {
+        setError('Le montant payé doit être compris entre zéro et le total de la vente.');
+        return;
+      }
       const saleData = {
         ...formData,
         product_id: Number(formData.product_id),
         product_name: product.name,
         unit_price: product.selling_price,
-        quantity: Number(formData.quantity),
+        quantity,
+        customer_name: selectedClient?.name || customerName || 'Client de passage',
         client_id: selectedClient?.id || null,
         paid_amount: paidAmount,
         total_amount: totalAmount,
       };
 
       let result;
+      setIsSubmitting(true);
       if (editingId) {
         result = await salesService.updateSale(user.id, editingId, saleData);
       } else {
@@ -281,17 +313,7 @@ export default function Sales() {
         'success'
       );
 
-      setFormData({
-        product_id: '',
-        quantity: 1,
-        unit_price: 0,
-        customer_name: '',
-        sale_date: new Date().toISOString().split('T')[0],
-        sale_time: new Date().toTimeString().slice(0, 5),
-        payment_method: 'cash',
-        paid_amount: 0,
-        notes: '',
-      });
+      setFormData(createInitialSaleFormData());
       saleRequestRef.current = null;
       setEditingId(null);
       setShowForm(false);
@@ -299,20 +321,39 @@ export default function Sales() {
     } catch (error) {
       logger.error('Erreur handleSubmit ventes:', error);
       setError(error.message || 'Erreur lors de l\'ajout de la vente');
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
+  function closeSaleForm() {
+    setShowForm(false);
+    setEditingId(null);
+    setFormData(createInitialSaleFormData());
+    setError('');
+  }
+
+  function toggleSaleForm() {
+    if (showForm) {
+      closeSaleForm();
+      return;
+    }
+    setError('');
+    setShowForm(true);
+  }
+
   function handleEdit(sale) {
+    setError('');
     setFormData({
       product_id: sale.product_id,
       quantity: sale.quantity,
       unit_price: sale.unit_price,
-      customer_name: sale.customer_name,
+      customer_name: sale.customer_name || '',
       sale_date: sale.sale_date,
       sale_time: formatTime(sale.sale_time),
       payment_method: sale.payment_method || 'cash',
       paid_amount: sale.paid_amount ?? sale.total_amount ?? 0,
-      notes: sale.notes,
+      notes: sale.notes || '',
     });
     setEditingId(sale.id);
     setShowForm(true);
@@ -373,14 +414,14 @@ export default function Sales() {
                 className="sales-search-bar"
               />
             </div>
-            <button type="button" onClick={() => setShowForm(!showForm)} className="btn btn-add">
+            <button type="button" onClick={toggleSaleForm} className="btn btn-add" disabled={isSubmitting}>
               <Plus size={20} />
               Ajouter une vente
             </button>
           </div>
 
           {error && (
-            <div className="alert alert-error">
+            <div className="alert alert-error" role="alert">
               <AlertCircle size={20} />
               {error}
             </div>
@@ -425,12 +466,16 @@ export default function Sales() {
                           >
                             <option value="">Sélectionner un produit</option>
                             {products.map((product) => (
-                              <option key={product.id} value={product.id}>
-                                {product.name} - {formatCurrency(product.selling_price)}
+                              <option key={product.id} value={product.id} disabled={!editingId && Number(product.quantity) <= 0}>
+                                {product.name} - {formatCurrency(product.selling_price)}{Number(product.quantity) <= 0 ? ' (Rupture de stock)' : ''}
                               </option>
                             ))}
                           </select>
-                          <span className="form-hint">Choisissez le produit vendu</span>
+                          <span className="form-hint">
+                            {products.every((product) => Number(product.quantity) <= 0)
+                              ? 'Aucun produit n’est actuellement en stock.'
+                              : 'Choisissez le produit vendu. Les produits épuisés ne sont pas disponibles.'}
+                          </span>
                         </div>
 
                         <div className="form-group">
@@ -442,16 +487,16 @@ export default function Sales() {
                             value={formData.quantity === '' ? '' : formData.quantity}
                             onChange={(e) => {
                               const selectedProduct = products.find(p => String(p.id) === String(formData.product_id));
-                              const maxQuantity = selectedProduct ? selectedProduct.quantity : 1;
+                              const maxQuantity = selectedProduct ? Number(selectedProduct.quantity) : 1;
                               if (e.target.value === '') {
                                 setFormData({ ...formData, quantity: '' });
                                 return;
                               }
                               const newQuantity = Number(e.target.value);
-                              if (isNaN(newQuantity) || newQuantity < 1) {
+                              if (!Number.isFinite(newQuantity) || newQuantity < 1) {
                                 return;
                               }
-                              setFormData({ ...formData, quantity: Math.min(newQuantity, maxQuantity) });
+                              setFormData({ ...formData, quantity: editingId ? newQuantity : Math.min(newQuantity, maxQuantity) });
                             }}
                             onBlur={(e) => {
                               if (e.target.value === '' || e.target.value === null) {
@@ -459,31 +504,32 @@ export default function Sales() {
                               }
                             }}
                             min="1"
-                            max={products.find(p => String(p.id) === String(formData.product_id))?.quantity || 1}
+                            step="1"
+                            max={editingId ? undefined : selectedProduct?.quantity || 1}
                             required
                           />
-                          <span className="form-hint">
-                            Stock disponible: {products.find(p => String(p.id) === String(formData.product_id))?.quantity || 0} unités
-                          </span>
+                          <span className="form-hint">Stock disponible: {selectedProduct?.quantity || 0} unités</span>
                         </div>
 
                         <div className="form-group">
-                          <label htmlFor="customer">Nom du client *</label>
+                          <label htmlFor="customer">Nom du client (optionnel)</label>
                           <input
                             id="customer"
                             type="text"
                             placeholder="Ex: Jean Dupont"
+                            autoComplete="name"
+                            maxLength={120}
                             value={formData.customer_name}
                             onChange={(e) => setFormData({ ...formData, customer_name: e.target.value })}
                             list="customer-suggestions"
-                            required
                           />
                           <datalist id="customer-suggestions">
                             {clients.map((client) => (
                               <option key={client.id} value={client.name} />
                             ))}
                           </datalist>
-                          <span className="form-hint">Nom ou identifiant du client.</span>
+                          <span className="form-hint">Optionnel pour un paiement immédiat ; un client enregistré est obligatoire pour le crédit.</span>
+                          {customersLoadError && <span className="form-hint" role="status">{customersLoadError}</span>}
                         </div>
 
                         <div className="form-group">
@@ -514,7 +560,11 @@ export default function Sales() {
                           <select
                             id="paymentMethod"
                             value={formData.payment_method}
-                            onChange={(e) => setFormData({ ...formData, payment_method: e.target.value, paid_amount: e.target.value === 'credit' ? 0 : formData.paid_amount })}
+                            onChange={(e) => setFormData({
+                              ...formData,
+                              payment_method: e.target.value,
+                              paid_amount: e.target.value === 'credit' ? 0 : formData.payment_method === 'credit' ? '' : formData.paid_amount,
+                            })}
                             required
                           >
                             <option value="cash">Espèces</option>
@@ -531,12 +581,16 @@ export default function Sales() {
                             id="paidAmount"
                             type="number"
                             min="0"
-                            value={formData.payment_method === 'credit' ? 0 : formData.paid_amount}
+                            step="0.01"
+                            max={calculatedTotalAmount > 0 ? calculatedTotalAmount : undefined}
+                            value={formData.payment_method === 'credit' ? 0 : formData.paid_amount === '' ? (calculatedTotalAmount > 0 ? calculatedTotalAmount : '') : formData.paid_amount}
                             disabled={formData.payment_method === 'credit'}
-                            onChange={(e) => setFormData({ ...formData, paid_amount: Number(e.target.value) })}
+                            onChange={(e) => setFormData({ ...formData, paid_amount: e.target.value })}
                             required
                           />
-                          <span className="form-hint">Le montant restant sera enregistré comme créance.</span>
+                          <span className="form-hint">
+                            Total : {formatCurrency(calculatedTotalAmount)}. Le reste sera enregistré comme créance si un client est sélectionné.
+                          </span>
                         </div>
                       </div>
 
@@ -548,32 +602,20 @@ export default function Sales() {
                           value={formData.notes}
                           onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                           rows="3"
+                          maxLength={2000}
                         />
                         <span className="form-hint">Informations supplémentaires sur la vente</span>
                       </div>
 
                       <div className="form-actions">
-                        <button type="submit" className="btn btn-primary">
-                          {editingId ? 'Mettre à jour' : 'Enregistrer la vente'}
+                        <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+                          {isSubmitting ? 'Enregistrement...' : editingId ? 'Mettre à jour' : 'Enregistrer la vente'}
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setShowForm(false);
-                            setEditingId(null);
-                            setFormData({
-                              product_id: '',
-                              quantity: 1,
-                              unit_price: 0,
-                              customer_name: '',
-                              sale_date: new Date().toISOString().split('T')[0],
-                              sale_time: new Date().toTimeString().slice(0, 5),
-                              payment_method: 'cash',
-                              paid_amount: 0,
-                              notes: '',
-                            });
-                          }}
+                          onClick={closeSaleForm}
                           className="btn btn-secondary"
+                          disabled={isSubmitting}
                         >
                           Annuler
                         </button>

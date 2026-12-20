@@ -1,8 +1,7 @@
 // NOUVEAU
 import React, { useState } from 'react';
 import { Download, FileText, FileSpreadsheet, MessageCircle, Mail, Printer } from 'lucide-react';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import logger from '../utils/logger';
 import { formatCurrency } from '../services/formatService';
 import { showToast } from '../utils/toastService';
 import './ExportMenu.css';
@@ -54,7 +53,10 @@ export default function ExportMenu({
     const header = columns.map((col) => col.label).join(';');
     const body = data.map((row) => columns.map((col) => {
       const value = normaliseValue(row[col.key]);
-      const safeValue = typeof value === 'number' ? value : String(value).replace(/"/g, '""');
+      const textValue = typeof value === 'number'
+        ? String(value)
+        : String(value).replace(/^\s*[=+\-@]/, "'$&");
+      const safeValue = textValue.replace(/"/g, '""');
       return `"${safeValue}"`;
     }).join(';')).join('\n');
 
@@ -72,39 +74,48 @@ export default function ExportMenu({
     setIsOpen(false);
   }
 
-  function exportToPdf() {
+  async function exportToPdf() {
     if (!data.length) {
       showToast('Aucune donnée à exporter', 'error');
       return;
     }
 
-    const doc = new jsPDF();
-    doc.setFontSize(14);
-    doc.text(title, 14, 15);
-    doc.setFontSize(10);
-    doc.text(`Entreprise: ${accountName}`, 14, 24);
-    doc.text(`Date: ${new Date().toLocaleString('fr-FR')}`, 14, 31);
+    try {
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable'),
+      ]);
+      const doc = new jsPDF();
+      doc.setFontSize(14);
+      doc.text(title, 14, 15);
+      doc.setFontSize(10);
+      doc.text(`Entreprise: ${accountName}`, 14, 24);
+      doc.text(`Date: ${new Date().toLocaleString('fr-FR')}`, 14, 31);
 
-    const rows = data.map((row) => columns.map((col) => {
-      const value = normaliseValue(row[col.key]);
-      if (typeof value === 'number' && col.key.toLowerCase().includes('amount')) {
-        return formatCurrency(value);
-      }
-      return String(value);
-    }));
+      const rows = data.map((row) => columns.map((col) => {
+        const value = normaliseValue(row[col.key]);
+        if (typeof value === 'number' && col.key.toLowerCase().includes('amount')) {
+          return formatCurrency(value);
+        }
+        return String(value);
+      }));
 
-    autoTable(doc, {
-      head: [columns.map((col) => col.label)],
-      body: rows,
-      startY: 38,
-      styles: { fontSize: 8 },
-      headStyles: { fillColor: [0, 49, 82], textColor: [255, 255, 255] },
-      margin: { top: 0 },
-    });
+      autoTable(doc, {
+        head: [columns.map((col) => col.label)],
+        body: rows,
+        startY: 38,
+        styles: { fontSize: 8 },
+        headStyles: { fillColor: [0, 49, 82], textColor: [255, 255, 255] },
+        margin: { top: 0 },
+      });
 
-    doc.save(`${filename}.pdf`);
-    showToast('PDF exporté avec succès', 'success');
-    setIsOpen(false);
+      doc.save(`${filename}.pdf`);
+      showToast('PDF exporté avec succès', 'success');
+      setIsOpen(false);
+    } catch (error) {
+      logger.error('Erreur lors de l’export PDF:', error);
+      showToast('Impossible de générer le PDF. Réessayez.', 'error');
+    }
   }
 
   function shareWhatsApp() {

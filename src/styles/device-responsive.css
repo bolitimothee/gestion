@@ -97,6 +97,14 @@ body {
 }
 
 @media (max-width: 1023px) {
+  .layout {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+
   .navbar {
     padding-top: 0;
   }
@@ -124,16 +132,23 @@ body {
 
   .layout-container {
     display: block;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .layout-container > main.main-content {
     width: 100% !important;
+    height: calc(100vh - var(--responsive-mobile-header));
+    height: calc(100dvh - var(--responsive-mobile-header));
     margin-left: 0 !important;
     margin-top: var(--responsive-mobile-header) !important;
     padding-top: clamp(12px, 3vw, 24px);
     padding-bottom: max(clamp(12px, 3vw, 24px), env(safe-area-inset-bottom, 0px));
-    min-height: calc(100vh - var(--responsive-mobile-header));
-    min-height: calc(100dvh - var(--responsive-mobile-header));
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .layout-container > .sidebar {
@@ -188,9 +203,10 @@ body {
   }
 
   .layout-container > main.main-content {
+    height: calc(100vh - var(--responsive-tablet-header));
+    height: calc(100dvh - var(--responsive-tablet-header));
     margin-top: var(--responsive-tablet-header) !important;
-    min-height: calc(100vh - var(--responsive-tablet-header));
-    min-height: calc(100dvh - var(--responsive-tablet-header));
+    min-height: 0;
   }
 
   .stats-grid {

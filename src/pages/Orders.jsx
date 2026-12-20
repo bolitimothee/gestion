@@ -9,7 +9,7 @@ import { showToast } from '../utils/toastService';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import SearchBar from '../components/SearchBar';
-import { Plus, X, FileText } from 'lucide-react';
+import { Plus, X, FileText, Trash2 } from 'lucide-react';
 import NoteViewer from '../components/NoteViewer';
 import './Orders.css';
 
@@ -23,6 +23,10 @@ export default function Orders() {
   const [showForm, setShowForm] = useState(false);
   const [products, setProducts] = useState([]);
   const [clients, setClients] = useState([]);
+  const [referenceDataLoading, setReferenceDataLoading] = useState(true);
+  const [productsLoadError, setProductsLoadError] = useState('');
+  const [clientsLoadError, setClientsLoadError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderForm, setOrderForm] = useState({ client_name: '', client_phone: '', order_date: new Date().toISOString().split('T')[0], notes: '' });
   const [orderItems, setOrderItems] = useState([]);
   const [deliveryOrderId, setDeliveryOrderId] = useState(null);
@@ -63,21 +67,37 @@ export default function Orders() {
   useEffect(() => {
     if (!user) return undefined;
     let active = true;
+    setReferenceDataLoading(true);
+    setProductsLoadError('');
+    setClientsLoadError('');
     Promise.allSettled([stockService.getProducts(user.id), customerService.getCustomers(user.id)])
       .then(([productsResult, clientsResult]) => {
         if (!active) return;
         if (productsResult.status === 'fulfilled') {
           setProducts(productsResult.value.data || []);
-          if (productsResult.value.error) logger.error('Erreur chargement produits de commande:', productsResult.value.error);
+          if (productsResult.value.error) {
+            logger.error('Erreur chargement produits de commande:', productsResult.value.error);
+            setProductsLoadError('Impossible de charger les produits. Vérifiez votre connexion puis réessayez.');
+          }
         } else {
           logger.error('Erreur inattendue chargement produits de commande:', productsResult.reason);
+          setProducts([]);
+          setProductsLoadError('Impossible de charger les produits. Vérifiez votre connexion puis réessayez.');
         }
         if (clientsResult.status === 'fulfilled') {
           setClients(clientsResult.value.data || []);
-          if (clientsResult.value.error) logger.error('Erreur chargement clients de commande:', clientsResult.value.error);
+          if (clientsResult.value.error) {
+            logger.error('Erreur chargement clients de commande:', clientsResult.value.error);
+            setClientsLoadError('Impossible de charger les suggestions de clients ; vous pouvez saisir leurs coordonnées manuellement.');
+          }
         } else {
           logger.error('Erreur inattendue chargement clients de commande:', clientsResult.reason);
+          setClients([]);
+          setClientsLoadError('Impossible de charger les suggestions de clients ; vous pouvez saisir leurs coordonnées manuellement.');
         }
+      })
+      .finally(() => {
+        if (active) setReferenceDataLoading(false);
       });
     return () => {
       active = false;
@@ -122,38 +142,110 @@ export default function Orders() {
 
   function addItem() {
     const product = products[0];
-    if (!product) return;
-    setOrderItems([...orderItems, { product_id: product.id, product_name: product.name, quantity: 1, unit_price: Number(product.selling_price), subtotal: Number(product.selling_price) }]);
+    if (!product) {
+      setError('Aucun produit disponible pour créer une commande.');
+      return;
+    }
+    setError('');
+    setOrderItems((currentItems) => [
+      ...currentItems,
+      { product_id: product.id, product_name: product.name, quantity: 1, unit_price: Number(product.selling_price), subtotal: Number(product.selling_price) },
+    ]);
   }
 
   function updateItem(index, key, value) {
-    const nextItems = [...orderItems];
-    if (key === 'product_id') {
-      const product = products.find((item) => String(item.id) === String(value));
-      nextItems[index] = { ...nextItems[index], product_id: product.id, product_name: product.name, unit_price: Number(product.selling_price), subtotal: Number(product.selling_price) * nextItems[index].quantity };
-    } else {
-      nextItems[index] = { ...nextItems[index], [key]: value, subtotal: key === 'quantity' ? Number(value) * nextItems[index].unit_price : nextItems[index].subtotal };
+    setOrderItems((currentItems) => currentItems.map((item, itemIndex) => {
+      if (itemIndex !== index) return item;
+      if (key === 'product_id') {
+        const product = products.find((candidate) => String(candidate.id) === String(value));
+        if (!product) return item;
+        const unitPrice = Number(product.selling_price);
+        return {
+          ...item,
+          product_id: product.id,
+          product_name: product.name,
+          unit_price: unitPrice,
+          subtotal: unitPrice * Number(item.quantity || 0),
+        };
+      }
+      const quantity = value;
+      return { ...item, quantity, subtotal: Number(quantity || 0) * item.unit_price };
+    }));
+  }
+
+  function removeItem(index) {
+    setOrderItems((currentItems) => currentItems.filter((_, itemIndex) => itemIndex !== index));
+  }
+
+  function closeOrderForm() {
+    setShowForm(false);
+    setError('');
+    setOrderItems([]);
+    setOrderForm({ client_name: '', client_phone: '', order_date: new Date().toISOString().split('T')[0], notes: '' });
+  }
+
+  function toggleOrderForm() {
+    if (showForm) {
+      closeOrderForm();
+      return;
     }
-    setOrderItems(nextItems);
+    setError('');
+    setShowForm(true);
   }
 
   async function createOrder(event) {
     event.preventDefault();
-    if (!orderForm.client_name.trim() || !orderItems.length) {
-      setError('Un client et au moins un produit sont nécessaires.');
+    if (isSubmitting) return;
+    setError('');
+    const clientName = orderForm.client_name.trim();
+    if (!clientName) {
+      setError('Le nom du client est obligatoire.');
       return;
     }
-    const selectedClient = clients.find((client) => client.name === orderForm.client_name);
-    const result = await orderService.createOrder(user.id, { ...orderForm, client_id: selectedClient?.id }, orderItems);
-    if (result.error) {
-      setError(result.error.message || 'Impossible de créer la commande.');
+    if (referenceDataLoading) {
+      setError('Veuillez attendre le chargement des produits avant de valider la commande.');
       return;
     }
-    showToast('Commande créée avec succès', 'success');
-    setShowForm(false);
-    setOrderItems([]);
-    setOrderForm({ client_name: '', client_phone: '', order_date: new Date().toISOString().split('T')[0], notes: '' });
-    await loadOrders();
+    if (!orderItems.length) {
+      setError('Ajoutez au moins un produit à la commande.');
+      return;
+    }
+    const normalizedItems = orderItems.map((item) => ({
+      ...item,
+      quantity: Number(item.quantity),
+      unit_price: Number(item.unit_price),
+      subtotal: Number(item.quantity) * Number(item.unit_price),
+    }));
+    if (normalizedItems.some((item) => !Number.isSafeInteger(item.quantity) || item.quantity < 1)) {
+      setError('Chaque quantité doit être un nombre entier supérieur à zéro.');
+      return;
+    }
+    const selectedClient = clients.find((client) => client.name?.trim().toLowerCase() === clientName.toLowerCase());
+    setIsSubmitting(true);
+    try {
+      const result = await orderService.createOrder(user.id, {
+        ...orderForm,
+        client_name: selectedClient?.name || clientName,
+        client_phone: orderForm.client_phone.trim() || null,
+        order_date: orderForm.order_date,
+        notes: orderForm.notes.trim() || null,
+        client_id: selectedClient?.id,
+      }, normalizedItems);
+      if (result.error) {
+        setError(result.error.message || 'Impossible de créer la commande.');
+        return;
+      }
+      showToast('Commande créée avec succès', 'success');
+      setShowForm(false);
+      setOrderItems([]);
+      setOrderForm({ client_name: '', client_phone: '', order_date: new Date().toISOString().split('T')[0], notes: '' });
+      await loadOrders();
+    } catch (error) {
+      logger.error('Erreur inattendue lors de la création de la commande:', error);
+      setError(error.message || 'Impossible de créer la commande.');
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   const statusLabels = { pending: 'En attente', delivered: 'Livrée', cancelled: 'Annulée' };
@@ -174,10 +266,10 @@ export default function Orders() {
                 showFilters
               />
             </div>
-            <button type="button" className="btn btn-add" onClick={() => setShowForm(!showForm)}><Plus size={20} /> Nouvelle commande</button>
+            <button type="button" className="btn btn-add" onClick={toggleOrderForm} disabled={isSubmitting}><Plus size={20} /> Nouvelle commande</button>
           </div>
 
-          {error && <div className="alert alert-error">{error}</div>}
+          {error && <div className="alert alert-error" role="alert">{error}</div>}
           {deliveryOrderId && (
             <div className="form-card app-form-card delivery-card">
               <h2>Livrer la commande</h2>
@@ -223,7 +315,7 @@ export default function Orders() {
             <div className="form-card app-form-card order-form-card">
               <div className="client-form-heading">
                 <h2>Nouvelle commande</h2>
-                <button type="button" className="btn btn-icon" onClick={() => setShowForm(false)} aria-label="Fermer">
+                <button type="button" className="btn btn-icon" onClick={closeOrderForm} aria-label="Fermer" disabled={isSubmitting}>
                   <X size={18} />
                 </button>
               </div>
@@ -234,23 +326,27 @@ export default function Orders() {
                     <input
                       id="order-client"
                       list="order-clients"
+                      autoComplete="name"
+                      maxLength={120}
                       value={orderForm.client_name}
                       onChange={(event) => {
-                        const client = clients.find((item) => item.name === event.target.value);
+                        const clientName = event.target.value;
+                        const client = clients.find((item) => item.name?.trim().toLowerCase() === clientName.trim().toLowerCase());
                         setOrderForm({
                           ...orderForm,
-                          client_name: event.target.value,
-                          client_phone: client?.phone || orderForm.client_phone,
+                          client_name: clientName,
+                          client_phone: client?.phone || '',
                         });
                       }}
                       required
                     />
                     <datalist id="order-clients">{clients.map((client) => <option key={client.id} value={client.name} />)}</datalist>
                     <span className="form-hint">Choisissez un client existant ou saisissez son nom.</span>
+                    {clientsLoadError && <span className="form-hint" role="status">{clientsLoadError}</span>}
                   </div>
                   <div className="form-group">
                     <label htmlFor="order-phone">Téléphone</label>
-                    <input id="order-phone" value={orderForm.client_phone} onChange={(event) => setOrderForm({ ...orderForm, client_phone: event.target.value })} />
+                    <input id="order-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={30} value={orderForm.client_phone} onChange={(event) => setOrderForm({ ...orderForm, client_phone: event.target.value })} />
                     <span className="form-hint">Numéro à utiliser pour contacter le client au sujet de la commande.</span>
                   </div>
                   <div className="form-group">
@@ -262,10 +358,11 @@ export default function Orders() {
                 <div className="order-items-editor">
                   <div className="client-form-heading">
                     <h3>Produits</h3>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={addItem}>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={addItem} disabled={referenceDataLoading || products.length === 0 || isSubmitting}>
                       <Plus size={16} /> Ajouter
                     </button>
                   </div>
+                  {referenceDataLoading && <p className="form-hint" role="status">Chargement des produits...</p>}
                   {orderItems.map((item, index) => (
                     <div className="order-item-row" key={`${item.product_id}-${index}`}>
                       <div className="form-group">
@@ -274,6 +371,7 @@ export default function Orders() {
                           id={`order-product-${index}`}
                           value={item.product_id}
                           onChange={(event) => updateItem(index, 'product_id', event.target.value)}
+                          required
                         >
                           {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
                         </select>
@@ -285,23 +383,51 @@ export default function Orders() {
                           id={`order-quantity-${index}`}
                           type="number"
                           min="1"
+                          step="1"
+                          required
                           value={item.quantity}
-                          onChange={(event) => updateItem(index, 'quantity', Number(event.target.value))}
+                          onChange={(event) => updateItem(index, 'quantity', event.target.value)}
+                          onBlur={(event) => {
+                            if (!Number.isSafeInteger(Number(event.target.value)) || Number(event.target.value) < 1) {
+                              updateItem(index, 'quantity', '1');
+                            }
+                          }}
                         />
                         <span className="form-hint">Nombre d’unités souhaitées.</span>
                       </div>
-                      <strong>{formatCurrency(item.subtotal)}</strong>
+                      <strong className="order-item-subtotal">{formatCurrency(item.subtotal)}</strong>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary order-item-remove"
+                        aria-label={`Retirer ${item.product_name} de la commande`}
+                        onClick={() => removeItem(index)}
+                        disabled={isSubmitting}
+                      >
+                        <Trash2 size={16} />
+                      </button>
                     </div>
                   ))}
+                  {orderItems.length > 0 && (
+                    <div className="order-total">
+                      <span>Total estimé</span>
+                      <strong>{formatCurrency(orderItems.reduce((total, item) => total + Number(item.subtotal || 0), 0))}</strong>
+                    </div>
+                  )}
+                  {!referenceDataLoading && productsLoadError && (
+                    <p className="form-hint" role="alert">{productsLoadError}</p>
+                  )}
+                  {!referenceDataLoading && !productsLoadError && products.length === 0 && (
+                    <p className="form-hint" role="status">Aucun produit disponible. Ajoutez d’abord un produit dans le stock.</p>
+                  )}
                 </div>
                 <div className="form-group">
                   <label htmlFor="order-notes">Notes</label>
-                  <textarea id="order-notes" value={orderForm.notes} onChange={(event) => setOrderForm({ ...orderForm, notes: event.target.value })} rows="2" />
+                  <textarea id="order-notes" maxLength={2000} value={orderForm.notes} onChange={(event) => setOrderForm({ ...orderForm, notes: event.target.value })} rows="2" />
                   <span className="form-hint">Ajoutez des précisions utiles pour préparer ou suivre la commande.</span>
                 </div>
                 <div className="form-actions">
-                  <button type="submit" className="btn btn-primary">Valider la commande</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)}>Annuler</button>
+                  <button type="submit" className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Enregistrement...' : 'Valider la commande'}</button>
+                  <button type="button" className="btn btn-secondary" onClick={closeOrderForm} disabled={isSubmitting}>Annuler</button>
                 </div>
               </form>
             </div>

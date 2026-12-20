@@ -136,6 +136,9 @@ export default function Landing() {
             <img src="/viewy-logo.png" alt="" />
             <span>ViewY</span>
           </Link>
+          <Link className="landing-login-link" to="/login" onClick={closeMenu}>
+            <LogIn size={16} aria-hidden="true" /> Se connecter
+          </Link>
           <button
             className="landing-menu-toggle"
             type="button"
@@ -151,9 +154,6 @@ export default function Landing() {
             <a href="#tarifs" onClick={closeMenu}>Tarifs</a>
             <a href="#installation" onClick={closeMenu}>Installation</a>
             <a href="#contact" onClick={closeMenu}>Contact</a>
-            <Link className="landing-login-link" to="/login" onClick={closeMenu}>
-              <LogIn size={16} aria-hidden="true" /> Se connecter
-            </Link>
             <Link className="btn btn-primary landing-header-cta" to="/demande-acces" onClick={closeMenu}>
               Demander un accès <ArrowRight size={16} aria-hidden="true" />
             </Link>

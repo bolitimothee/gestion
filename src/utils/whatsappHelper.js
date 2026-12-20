@@ -1,5 +1,3 @@
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { formatCurrency, formatDate } from '../services/formatService';
 
 const getDebtBalance = (debts) => debts.reduce((sum, debt) => sum + Number(debt.balance_due || 0), 0);
@@ -27,7 +25,11 @@ export function openWhatsApp(phone, message) {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-export function generateStatementPDF(client, debts, payments, accountName) {
+export async function generateStatementPDF(client, debts, payments, accountName) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
   const document = new jsPDF();
   const balance = getDebtBalance(debts);
 

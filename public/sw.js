@@ -1,7 +1,7 @@
 const CACHE_PREFIX = 'gestion-commerce-';
-const STATIC_CACHE = `${CACHE_PREFIX}static-v5`;
-const DYNAMIC_CACHE = `${CACHE_PREFIX}dynamic-v5`;
-const LEGACY_CACHE_NAMES = ['static-v4', 'dynamic-v4', 'gestion-commerce-v4'];
+const STATIC_CACHE = `${CACHE_PREFIX}static-v6`;
+const DYNAMIC_CACHE = `${CACHE_PREFIX}dynamic-v6`;
+const LEGACY_CACHE_NAMES = ['static-v5', 'dynamic-v5', 'static-v4', 'dynamic-v4', 'gestion-commerce-v4'];
 
 // Simple logger pour le service worker. Active les debug seulement si self.__DEV__ est vrai.
 const swLogger = {
@@ -81,6 +81,28 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isNavigation = event.request.mode === 'navigate' || event.request.destination === 'document';
+
+  if (event.request.destination === 'style') {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse.ok) {
+            const responseClone = networkResponse.clone();
+            event.waitUntil(
+              caches.open(DYNAMIC_CACHE).then((cache) => cache.put(event.request, responseClone))
+            );
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request)
+          .then((cachedResponse) => cachedResponse || new Response('Stylesheet indisponible', {
+            status: 503,
+            headers: { 'Content-Type': 'text/css; charset=utf-8' },
+          }))
+        )
+    );
+    return;
+  }
 
   if (isNavigation) {
     event.respondWith(

@@ -6,7 +6,9 @@
   background: var(--body-bg);
   padding: var(--spacing-5);
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .auth-card {

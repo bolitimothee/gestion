@@ -9,7 +9,16 @@
 .delivery-card { margin-bottom: var(--spacing-5); }
 .order-status-label { display: none; }
 .order-items-editor { display: grid; gap: var(--spacing-3); margin: var(--spacing-4) 0; }
-.order-item-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px 130px; gap: var(--spacing-3); align-items: center; }
+.order-item-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px 130px 44px; gap: var(--spacing-3); align-items: center; padding: var(--spacing-3); border: 1px solid var(--dashboard-border); border-radius: var(--radius-md); }
 .order-item-row select, .order-item-row input { min-height: 44px; }
-@media (max-width: 600px) { .order-item-row { grid-template-columns: 1fr; } }
+.order-item-subtotal { justify-self: end; }
+.order-item-remove { width: 44px; min-height: 44px; padding: 0; }
+.order-total { display: flex; justify-content: space-between; gap: var(--spacing-3); padding: var(--spacing-3) 0; border-top: 1px solid var(--dashboard-border); color: var(--dashboard-text-light); }
+.order-total strong { color: var(--dashboard-accent); }
+@media (max-width: 600px) {
+  .order-item-row { grid-template-columns: minmax(0, 1fr) 44px; }
+  .order-item-row .form-group { grid-column: 1 / -1; }
+  .order-item-subtotal { grid-column: 1; justify-self: start; }
+  .order-item-remove { grid-column: 2; grid-row: 3; }
+}
 @media (max-width: 700px) { .order-status { width: 100%; } }

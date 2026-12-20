@@ -20,6 +20,7 @@ export default function Clients() {
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [noteToRead, setNoteToRead] = useState('');
   const [selectedClient, setSelectedClient] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -78,9 +79,11 @@ export default function Clients() {
     setFormData({ name: '', phone: '', email: '', company_name: '', address: '', notes: '' });
     setEditingId(null);
     setShowForm(false);
+    setError('');
   }
 
   function editClient(client) {
+    setError('');
     setFormData({
       name: client.name || '', phone: client.phone || '', email: client.email || '',
       company_name: client.company_name || '', address: client.address || '', notes: client.notes || '',
@@ -89,23 +92,49 @@ export default function Clients() {
     setShowForm(true);
   }
 
+  function toggleClientForm() {
+    if (showForm) {
+      resetForm();
+      return;
+    }
+    setError('');
+    setShowForm(true);
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
+    if (isSubmitting) return;
     setError('');
     if (!formData.name.trim()) {
       setError('Le nom du client est obligatoire.');
       return;
     }
-    const result = editingId
-      ? await customerService.updateCustomer(editingId, formData)
-      : await customerService.addCustomer(user.id, formData);
-    if (result.error) {
-      setError(result.error.message || 'Impossible d’enregistrer le client.');
-      return;
+    const customer = {
+      name: formData.name.trim(),
+      phone: formData.phone.trim() || null,
+      email: formData.email.trim() || null,
+      company_name: formData.company_name.trim() || null,
+      address: formData.address.trim() || null,
+      notes: formData.notes.trim() || null,
+    };
+    setIsSubmitting(true);
+    try {
+      const result = editingId
+        ? await customerService.updateCustomer(editingId, customer)
+        : await customerService.addCustomer(user.id, customer);
+      if (result.error) {
+        setError(result.error.message || 'Impossible d’enregistrer le client.');
+        return;
+      }
+      showToast(editingId ? 'Client modifié avec succès' : 'Client ajouté avec succès', 'success');
+      resetForm();
+      await loadClients();
+    } catch (error) {
+      logger.error('Erreur inattendue lors de l’enregistrement du client:', error);
+      setError(error.message || 'Impossible d’enregistrer le client.');
+    } finally {
+      setIsSubmitting(false);
     }
-    showToast(editingId ? 'Client modifié avec succès' : 'Client ajouté avec succès', 'success');
-    resetForm();
-    await loadClients();
   }
 
   return (
@@ -128,7 +157,7 @@ export default function Clients() {
                 className="clients-search-bar"
               />
             </div>
-            <button type="button" className="btn btn-add" onClick={() => setShowForm(!showForm)}>
+            <button type="button" className="btn btn-add" onClick={toggleClientForm} disabled={isSubmitting}>
               <Plus size={20} /> Ajouter un client
             </button>
           </div>
@@ -138,11 +167,11 @@ export default function Clients() {
             <div className="clients-debt-summary"><Users size={20} /><strong>{debtorCount}</strong><span>client{debtorCount === 1 ? '' : 's'} avec dette</span></div>
           </section>
 
-          {error && <div className="alert alert-error">{error}</div>}
+          {error && <div className="alert alert-error" role="alert">{error}</div>}
 
           {showForm && (
             <div className="form-card app-form-card client-form-card">
-              <div className="client-form-heading"><h2>{editingId ? 'Modifier le client' : 'Nouveau client'}</h2><button type="button" className="btn btn-icon" onClick={resetForm} aria-label="Fermer"><X size={18} /></button></div>
+              <div className="client-form-heading"><h2>{editingId ? 'Modifier le client' : 'Nouveau client'}</h2><button type="button" className="btn btn-icon" onClick={resetForm} aria-label="Fermer" disabled={isSubmitting}><X size={18} /></button></div>
               <form onSubmit={handleSubmit}>
                 <div className="form-grid">
                   {[
@@ -156,15 +185,25 @@ export default function Clients() {
                     <div className={`form-group ${key === 'address' || key === 'notes' ? 'full-width' : ''}`} key={key}>
                       <label htmlFor={`client-${key}`}>{label}</label>
                       {key === 'notes' ? (
-                        <textarea id={`client-${key}`} aria-describedby={`client-${key}-hint`} rows="2" value={formData[key]} onChange={(event) => setFormData({ ...formData, [key]: event.target.value })} />
+                        <textarea id={`client-${key}`} aria-describedby={`client-${key}-hint`} rows="2" maxLength={2000} value={formData[key]} onChange={(event) => setFormData({ ...formData, [key]: event.target.value })} />
                       ) : (
-                        <input id={`client-${key}`} aria-describedby={`client-${key}-hint`} type={key === 'email' ? 'email' : 'text'} value={formData[key]} onChange={(event) => setFormData({ ...formData, [key]: event.target.value })} required={key === 'name'} />
+                        <input
+                          id={`client-${key}`}
+                          aria-describedby={`client-${key}-hint`}
+                          type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'}
+                          inputMode={key === 'phone' ? 'tel' : undefined}
+                          autoComplete={{ name: 'name', phone: 'tel', email: 'email', company_name: 'organization', address: 'street-address' }[key]}
+                          maxLength={{ name: 120, phone: 30, email: 254, company_name: 160, address: 255 }[key]}
+                          value={formData[key]}
+                          onChange={(event) => setFormData({ ...formData, [key]: event.target.value })}
+                          required={key === 'name'}
+                        />
                       )}
                       <span className="form-hint" id={`client-${key}-hint`}>{hint}</span>
                     </div>
                   ))}
                 </div>
-                <div className="form-actions"><button type="submit" className="btn btn-primary">{editingId ? 'Enregistrer' : 'Ajouter le client'}</button><button type="button" className="btn btn-secondary" onClick={resetForm}>Annuler</button></div>
+                <div className="form-actions"><button type="submit" className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Enregistrement...' : editingId ? 'Enregistrer' : 'Ajouter le client'}</button><button type="button" className="btn btn-secondary" onClick={resetForm} disabled={isSubmitting}>Annuler</button></div>
               </form>
             </div>
           )}

@@ -53,9 +53,9 @@ export default function ClientDetailModal({ client, userId, accountName, onClose
     openWhatsApp(client.phone, generatePaymentReminder(client, debts, accountName));
   }
 
-  function downloadStatement() {
+  async function downloadStatement() {
     try {
-      generateStatementPDF(client, debts, payments, accountName);
+      await generateStatementPDF(client, debts, payments, accountName);
       showToast('Relevé PDF téléchargé', 'success');
     } catch (pdfError) {
       logger.error('Erreur génération relevé client:', pdfError);
