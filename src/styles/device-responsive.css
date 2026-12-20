@@ -105,6 +105,25 @@ body {
     overflow: hidden;
   }
 
+  .form-card form,
+  .form-card .form-grid,
+  .form-card .form-grid > *,
+  .form-card .form-group,
+  .form-card .order-items-editor,
+  .form-card .order-item-row {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .form-card input,
+  .form-card select,
+  .form-card textarea {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
   .navbar {
     padding-top: 0;
   }
