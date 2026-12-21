@@ -136,6 +136,30 @@ body {
     box-sizing: border-box;
   }
 
+  .main-content .form-card input[type="date"],
+  .main-content .form-card input[type="time"],
+  .modal-overlay .client-debt-modal input[type="date"] {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 48px;
+    min-height: 48px;
+    padding: 0 12px;
+    line-height: normal;
+    text-align: left;
+    -webkit-appearance: auto;
+    appearance: auto;
+    box-sizing: border-box;
+  }
+
+  .main-content .form-card input[type="date"]::-webkit-date-and-time-value,
+  .main-content .form-card input[type="time"]::-webkit-date-and-time-value,
+  .modal-overlay .client-debt-modal input[type="date"]::-webkit-date-and-time-value {
+    min-height: 1.2em;
+    text-align: left;
+  }
+
   .main-content .form-card .form-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
