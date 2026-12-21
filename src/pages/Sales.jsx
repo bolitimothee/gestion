@@ -532,7 +532,7 @@ export default function Sales() {
                           {customersLoadError && <span className="form-hint" role="status">{customersLoadError}</span>}
                         </div>
 
-                        <div className="form-group">
+                        <div className="form-group form-group-date-time">
                           <label htmlFor="saleDate">Date de vente *</label>
                           <input
                             id="saleDate"
@@ -544,7 +544,7 @@ export default function Sales() {
                           <span className="form-hint">Date à laquelle la vente a eu lieu.</span>
                         </div>
 
-                        <div className="form-group">
+                        <div className="form-group form-group-date-time">
                           <label htmlFor="saleTime">Heure de vente</label>
                           <input
                             id="saleTime"

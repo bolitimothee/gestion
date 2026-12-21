@@ -73,6 +73,7 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-3);
+  min-width: 0;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: var(--radius-lg);
@@ -92,7 +93,9 @@
 
 .input-wrapper input,
 .input-wrapper select {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
   border: none;
   background: transparent;
   padding: var(--spacing-3) 0;

@@ -295,7 +295,7 @@ export default function Finances() {
                     <span className="form-hint">Montant de la dépense en FCFA</span>
                   </div>
 
-                  <div className="form-group">
+                  <div className="form-group form-group-date-time">
                     <label htmlFor="date">Date *</label>
                     <input
                       id="date"

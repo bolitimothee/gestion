@@ -64,6 +64,18 @@ body {
   max-width: 100%;
 }
 
+.main-content .form-card .form-grid,
+.modal-overlay .client-debt-modal .form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+.main-content .form-card .form-grid > *,
+.main-content .form-card .form-group,
+.modal-overlay .client-debt-modal .form-grid > *,
+.modal-overlay .client-debt-modal .form-group {
+  min-width: 0;
+}
+
 .table-responsive,
 .sales-table,
 .expenses-table,
@@ -140,6 +152,7 @@ body {
   .main-content .form-card input[type="time"],
   .modal-overlay .client-debt-modal input[type="date"] {
     display: block;
+    flex: 0 1 100%;
     width: 100%;
     min-width: 0;
     max-width: 100%;
@@ -153,9 +166,22 @@ body {
     box-sizing: border-box;
   }
 
+  .main-content .form-card .form-group-date-time,
+  .modal-overlay .client-debt-modal .form-group-date-time {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
   .main-content .form-card input[type="date"]::-webkit-date-and-time-value,
   .main-content .form-card input[type="time"]::-webkit-date-and-time-value,
   .modal-overlay .client-debt-modal input[type="date"]::-webkit-date-and-time-value {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
     min-height: 1.2em;
     text-align: left;
   }
@@ -333,6 +359,10 @@ body {
 
 @media (max-width: 767px) {
   .main-content .form-card .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modal-overlay .client-debt-modal .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

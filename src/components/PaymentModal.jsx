@@ -89,7 +89,7 @@ export default function PaymentModal({ client, userId, debts, onClose, onSuccess
               </select>
               <span className="form-hint" id="payment-method-hint">Choisissez le moyen utilisé pour cet encaissement.</span>
             </div>
-            <div className="form-group">
+            <div className="form-group form-group-date-time">
               <label htmlFor="payment-date">Date *</label>
               <input id="payment-date" aria-describedby="payment-date-hint" type="date" value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} required />
               <span className="form-hint" id="payment-date-hint">Date de réception du paiement.</span>

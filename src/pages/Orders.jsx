@@ -349,7 +349,7 @@ export default function Orders() {
                     <input id="order-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={30} value={orderForm.client_phone} onChange={(event) => setOrderForm({ ...orderForm, client_phone: event.target.value })} />
                     <span className="form-hint">Numéro à utiliser pour contacter le client au sujet de la commande.</span>
                   </div>
-                  <div className="form-group">
+                  <div className="form-group form-group-date-time">
                     <label htmlFor="order-date">Date *</label>
                     <input id="order-date" type="date" value={orderForm.order_date} onChange={(event) => setOrderForm({ ...orderForm, order_date: event.target.value })} required />
                     <span className="form-hint">Date à laquelle la commande a été passée.</span>
