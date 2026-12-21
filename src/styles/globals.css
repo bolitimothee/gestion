@@ -81,7 +81,7 @@ html {
   .sales-container,
   .products-grid,
   .dashboard-section {
-    min-width: auto !important;
+    min-width: 0 !important;
     width: 100% !important;
   }
 
@@ -124,6 +124,12 @@ html {
   /* Preserve compact button sizing, except in headers/forms where full width is preferable */
   .btn:not(.btn-icon):not(.btn-icon-sm):not(.btn-icon-lg):not(.btn-sm) {
     width: auto !important;
+  }
+
+  .form-actions > .btn:not(.btn-icon):not(.btn-icon-sm):not(.btn-icon-lg):not(.btn-sm) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100%;
   }
 }
 

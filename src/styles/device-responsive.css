@@ -105,23 +105,97 @@ body {
     overflow: hidden;
   }
 
-  .form-card form,
-  .form-card .form-grid,
-  .form-card .form-grid > *,
-  .form-card .form-group,
-  .form-card .order-items-editor,
-  .form-card .order-item-row {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .form-card input,
-  .form-card select,
-  .form-card textarea {
-    width: 100%;
+  .main-content .form-card,
+  .main-content .form-card form,
+  .main-content .form-card .form-grid,
+  .main-content .form-card .form-grid > *,
+  .main-content .form-card .form-group,
+  .main-content .form-card .order-items-editor,
+  .main-content .form-card .order-item-row,
+  .main-content .form-card .form-actions,
+  .main-content .form-card .client-form-heading {
     min-width: 0;
     max-width: 100%;
     box-sizing: border-box;
+  }
+
+  .main-content .form-card form,
+  .main-content .form-card .form-grid,
+  .main-content .form-card .order-items-editor,
+  .main-content .form-card .form-actions {
+    width: 100%;
+  }
+
+  .main-content .form-card input,
+  .main-content .form-card select,
+  .main-content .form-card textarea {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  .main-content .form-card .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .main-content .form-card .form-actions {
+    flex-wrap: wrap;
+  }
+
+  .main-content .form-card .form-actions > button,
+  .main-content .form-card .form-actions > .btn {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .main-content .form-card .form-actions > button svg,
+  .main-content .form-card .form-actions > .btn svg {
+    flex-shrink: 0;
+  }
+
+  .main-content .form-card .client-form-heading > :first-child {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .main-content .form-card .client-form-heading > .btn-icon {
+    flex: 0 0 44px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .main-content .form-card .client-form-heading > .btn-sm {
+    flex: 0 1 auto;
+    width: auto !important;
+    min-width: 44px;
+    max-width: 100%;
+    height: auto !important;
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .main-content .form-card .order-item-remove {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .main-content .form-card .order-item-subtotal {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .navbar {
@@ -230,6 +304,36 @@ body {
 
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .main-content .form-card .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .main-content .form-card .form-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .main-content .form-card .form-actions > button,
+  .main-content .form-card .form-actions > .btn {
+    width: 100% !important;
+    flex: 0 1 auto;
+    height: auto;
+    min-height: 48px;
+    padding: 10px 12px;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 480px) {
+  .main-content .form-card input,
+  .main-content .form-card select,
+  .main-content .form-card textarea {
+    font-size: 16px;
   }
 }
 
